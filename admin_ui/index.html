@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tomato AI Platform — Control Plane</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            alabaster: '#FAF8F5',
+            sand: '#F3EFE9',
+            hairline: '#E6DFD5',
+            espresso: '#1F1A17',
+            umber: '#5C524B',
+            taupe: '#8C8077',
+            terracotta: {
+              DEFAULT: '#C84B31',
+              hover: '#A93B24',
+              soft: '#FCEEE9',
+            },
+            sage: {
+              DEFAULT: '#2E6F40',
+              soft: '#EAF4EC',
+            },
+            ochre: {
+              DEFAULT: '#B4691E',
+              soft: '#FDF3E7',
+            },
+            rust: {
+              DEFAULT: '#B83227',
+              soft: '#FDECEB',
+            },
+            slateTeal: {
+              DEFAULT: '#2C6E7F',
+              soft: '#EAF3F5',
+            },
+          },
+          fontFamily: {
+            display: ['Fraunces', 'Georgia', 'serif'],
+            sans: ['Plus Jakarta Sans', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          boxShadow: {
+            card: '0 1px 3px rgba(31, 26, 23, 0.04), 0 1px 2px rgba(31, 26, 23, 0.02)',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #FAF8F5;
+      color: #1F1A17;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row">
+  <!-- Sidebar -->
+  <aside class="lg:w-64 lg:shrink-0 bg-sand/70 border-b lg:border-b-0 lg:border-r border-hairline px-6 py-6 flex flex-col justify-between">
+    <div>
+      <div class="flex items-center gap-3 mb-8">
+        <div class="w-9 h-9 rounded-xl bg-terracotta text-white flex items-center justify-center font-display font-semibold text-lg shadow-sm">
+          T
+        </div>
+        <div>
+          <h1 class="font-display text-lg font-semibold leading-tight text-espresso">Tomato AI</h1>
+          <p class="text-[11px] uppercase tracking-wider text-taupe font-medium">Gateway &amp; Control</p>
+        </div>
+      </div>
+
+      <nav class="flex lg:flex-col gap-1.5 overflow-x-auto pb-2 lg:pb-0 text-sm">
+        <a href="#overview" class="px-3.5 py-2.5 rounded-xl bg-white border border-hairline text-espresso font-medium shadow-card whitespace-nowrap">
+          Overview
+        </a>
+        <a href="#teams" class="px-3.5 py-2.5 rounded-xl text-umber hover:bg-white/70 hover:text-espresso transition whitespace-nowrap">
+          Teams &amp; Budgets
+        </a>
+        <a href="#prompts" class="px-3.5 py-2.5 rounded-xl text-umber hover:bg-white/70 hover:text-espresso transition whitespace-nowrap">
+          Prompt Registry
+        </a>
+        <a href="#evals" class="px-3.5 py-2.5 rounded-xl text-umber hover:bg-white/70 hover:text-espresso transition whitespace-nowrap">
+          Offline Evals
+        </a>
+        <a href="#traces" class="px-3.5 py-2.5 rounded-xl text-umber hover:bg-white/70 hover:text-espresso transition whitespace-nowrap">
+          Live Traces
+        </a>
+      </nav>
+    </div>
+
+    <div class="hidden lg:block pt-6 border-t border-hairline space-y-3">
+      <label class="block text-[11px] uppercase tracking-wider text-taupe font-semibold">Control Plane URL</label>
+      <input id="cpUrl" type="text" value="http://localhost:8001"
+        class="w-full bg-white border border-hairline rounded-xl px-3 py-2 text-xs font-mono text-espresso focus:outline-none focus:border-terracotta" />
+      <button onclick="refreshAll()"
+        class="w-full bg-terracotta hover:bg-terracotta-hover text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition shadow-sm">
+        Refresh Dashboard
+      </button>
+      <p id="statusText" class="text-[11px] text-taupe">Ready</p>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="flex-1 px-5 py-6 sm:px-8 lg:px-10 lg:py-8 max-w-[1400px] w-full mx-auto space-y-8">
+    <!-- Top Header -->
+    <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div>
+        <p class="text-xs uppercase tracking-widest text-terracotta font-semibold mb-1">Observability &amp; Governance</p>
+        <h2 class="font-display text-2xl sm:text-3xl font-semibold text-espresso tracking-tight">Platform Telemetry</h2>
+      </div>
+      <div class="flex items-center gap-2.5 lg:hidden">
+        <button onclick="refreshAll()"
+          class="bg-terracotta hover:bg-terracotta-hover text-white text-xs font-semibold px-4 py-2 rounded-xl transition">
+          Refresh
+        </button>
+      </div>
+    </header>
+
+    <!-- KPI Cards -->
+    <section id="overview" class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-4">
+      <div class="bg-white border border-hairline rounded-2xl p-5 shadow-card">
+        <p class="text-xs font-medium text-taupe">Total Requests</p>
+        <p id="kpiRequests" class="text-2xl font-bold text-espresso mt-2 tabular-nums">—</p>
+      </div>
+      <div class="bg-white border border-hairline rounded-2xl p-5 shadow-card">
+        <p class="text-xs font-medium text-taupe">p50 Latency</p>
+        <p id="kpiP50" class="text-2xl font-bold text-sage mt-2 tabular-nums">—</p>
+      </div>
+      <div class="bg-white border border-hairline rounded-2xl p-5 shadow-card">
+        <p class="text-xs font-medium text-taupe">p95 Latency</p>
+        <p id="kpiP95" class="text-2xl font-bold text-ochre mt-2 tabular-nums">—</p>
+      </div>
+      <div class="bg-white border border-hairline rounded-2xl p-5 shadow-card">
+        <p class="text-xs font-medium text-taupe">Error Rate</p>
+        <p id="kpiError" class="text-2xl font-bold text-rust mt-2 tabular-nums">—</p>
+      </div>
+      <div class="bg-white border border-hairline rounded-2xl p-5 shadow-card">
+        <p class="text-xs font-medium text-taupe">Cache Hit Rate</p>
+        <p id="kpiCache" class="text-2xl font-bold text-slateTeal mt-2 tabular-nums">—</p>
+      </div>
+      <div class="bg-white border border-hairline rounded-2xl p-5 shadow-card">
+        <p class="text-xs font-medium text-taupe">Total Spend</p>
+        <p id="kpiSpend" class="text-2xl font-bold text-terracotta mt-2 tabular-nums">—</p>
+      </div>
+    </section>
+
+    <!-- Spend Chart + Teams -->
+    <section id="teams" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div class="lg:col-span-5 bg-white border border-hairline rounded-2xl p-6 shadow-card">
+        <div class="flex items-center justify-between mb-5">
+          <div>
+            <h3 class="text-base font-semibold text-espresso">Spend by Team (₹)</h3>
+            <p class="text-xs text-taupe">Aggregated from async trace-worker</p>
+          </div>
+          <span class="text-[11px] font-medium px-2.5 py-1 rounded-full bg-terracotta-soft text-terracotta">INR</span>
+        </div>
+        <canvas id="spendChart" height="200"></canvas>
+      </div>
+
+      <div class="lg:col-span-7 bg-white border border-hairline rounded-2xl p-6 shadow-card overflow-x-auto">
+        <div class="flex items-center justify-between mb-5">
+          <div>
+            <h3 class="text-base font-semibold text-espresso">Teams &amp; Budgets</h3>
+            <p class="text-xs text-taupe">Per-key RPM limits and ₹ spend caps</p>
+          </div>
+        </div>
+        <table class="w-full text-xs text-left">
+          <thead class="text-taupe uppercase tracking-wider text-[11px] bg-sand/70">
+            <tr>
+              <th class="py-2.5 px-3 rounded-l-lg">Team</th>
+              <th class="py-2.5 px-3">Policy</th>
+              <th class="py-2.5 px-3">RPM</th>
+              <th class="py-2.5 px-3">Spent / Budget</th>
+              <th class="py-2.5 px-3 rounded-r-lg text-right">Requests</th>
+            </tr>
+          </thead>
+          <tbody id="teamsBody" class="divide-y divide-hairline"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Prompt Registry & Evals -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div id="prompts" class="bg-white border border-hairline rounded-2xl p-6 shadow-card overflow-x-auto">
+        <div class="flex items-center justify-between mb-5">
+          <div>
+            <h3 class="text-base font-semibold text-espresso">Prompt Registry</h3>
+            <p class="text-xs text-taupe">Versioned templates with zero-deploy promotion</p>
+          </div>
+        </div>
+        <table class="w-full text-xs text-left">
+          <thead class="text-taupe uppercase tracking-wider text-[11px] bg-sand/70">
+            <tr>
+              <th class="py-2.5 px-3 rounded-l-lg">Slug</th>
+              <th class="py-2.5 px-3">Version</th>
+              <th class="py-2.5 px-3">Status</th>
+              <th class="py-2.5 px-3 rounded-r-lg text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody id="promptsBody" class="divide-y divide-hairline"></tbody>
+        </table>
+      </div>
+
+      <div id="evals" class="bg-white border border-hairline rounded-2xl p-6 shadow-card overflow-x-auto">
+        <div class="flex items-center justify-between mb-5">
+          <div>
+            <h3 class="text-base font-semibold text-espresso">Offline Eval Runs</h3>
+            <p class="text-xs text-taupe">v1 vs v2 accuracy, latency, and cost comparison</p>
+          </div>
+        </div>
+        <table class="w-full text-xs text-left">
+          <thead class="text-taupe uppercase tracking-wider text-[11px] bg-sand/70">
+            <tr>
+              <th class="py-2.5 px-3 rounded-l-lg">Prompt</th>
+              <th class="py-2.5 px-3">Model</th>
+              <th class="py-2.5 px-3">Accuracy</th>
+              <th class="py-2.5 px-3">Avg Latency</th>
+              <th class="py-2.5 px-3 rounded-r-lg text-right">Cost</th>
+            </tr>
+          </thead>
+          <tbody id="evalsBody" class="divide-y divide-hairline"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Live Traces -->
+    <section id="traces" class="bg-white border border-hairline rounded-2xl p-6 shadow-card overflow-x-auto">
+      <div class="flex items-center justify-between mb-5">
+        <div>
+          <h3 class="text-base font-semibold text-espresso">Recent Traces</h3>
+          <p class="text-xs text-taupe">Non-blocking Redis Streams observability log</p>
+        </div>
+      </div>
+      <table class="w-full text-xs text-left">
+        <thead class="text-taupe uppercase tracking-wider text-[11px] bg-sand/70">
+          <tr>
+            <th class="py-2.5 px-3 rounded-l-lg">Trace ID</th>
+            <th class="py-2.5 px-3">Provider</th>
+            <th class="py-2.5 px-3">Model</th>
+            <th class="py-2.5 px-3">Tokens</th>
+            <th class="py-2.5 px-3">Cost</th>
+            <th class="py-2.5 px-3">Latency</th>
+            <th class="py-2.5 px-3">Cache</th>
+            <th class="py-2.5 px-3">Fallback</th>
+            <th class="py-2.5 px-3 rounded-r-lg text-right">Status</th>
+          </tr>
+        </thead>
+        <tbody id="tracesBody" class="divide-y divide-hairline"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script>
+    let spendChartInstance = null;
+
+    function baseUrl() {
+      const el = document.getElementById('cpUrl');
+      return (el ? el.value : 'http://localhost:8001').replace(/\/$/, '');
+    }
+
+    async function promotePrompt(slug, version) {
+      await fetch(`${baseUrl()}/api/prompts/${encodeURIComponent(slug)}/promote/${version}`, { method: 'POST' });
+      await refreshAll();
+    }
+
+    function emptyRow(cols, label) {
+      return `<tr><td colspan="${cols}" class="py-6 text-center text-taupe">${label}</td></tr>`;
+    }
+
+    async function refreshAll() {
+      const url = baseUrl();
+      const statusEl = document.getElementById('statusText');
+      if (statusEl) statusEl.textContent = 'Syncing…';
+
+      try {
+        const [metricsRes, promptsRes, evalsRes, tracesRes] = await Promise.all([
+          fetch(`${url}/api/metrics`),
+          fetch(`${url}/api/prompts`),
+          fetch(`${url}/api/evals`),
+          fetch(`${url}/api/traces?limit=30`)
+        ]);
+        const metrics = await metricsRes.json();
+        const prompts = await promptsRes.json();
+        const evals = await evalsRes.json();
+        const traces = await tracesRes.json();
+
+        const s = metrics.summary || {};
+        document.getElementById('kpiRequests').textContent = s.total_requests ?? 0;
+        document.getElementById('kpiP50').textContent = `${(s.p50_latency_ms || 0).toFixed(1)} ms`;
+        document.getElementById('kpiP95').textContent = `${(s.p95_latency_ms || 0).toFixed(1)} ms`;
+        document.getElementById('kpiError').textContent = `${((s.error_rate || 0) * 100).toFixed(1)}%`;
+        document.getElementById('kpiCache').textContent = `${((s.cache_hit_rate || 0) * 100).toFixed(1)}%`;
+        document.getElementById('kpiSpend').textContent = `₹${(s.total_cost_inr || 0).toFixed(4)}`;
+
+        const teams = metrics.spend_by_team || [];
+        document.getElementById('teamsBody').innerHTML = teams.length
+          ? teams.map(t => `
+            <tr class="hover:bg-alabaster/80 transition">
+              <td class="py-3 px-3 font-medium text-espresso">${t.name}</td>
+              <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-md bg-sand text-umber font-mono text-[11px]">${t.routing_policy}</span></td>
+              <td class="py-3 px-3 tabular-nums text-umber">${t.rpm_limit}</td>
+              <td class="py-3 px-3 tabular-nums text-espresso">₹${Number(t.spent_inr).toFixed(4)} <span class="text-taupe">/ ₹${Number(t.budget_inr).toFixed(2)}</span></td>
+              <td class="py-3 px-3 tabular-nums text-right font-medium">${t.requests}</td>
+            </tr>
+          `).join('')
+          : emptyRow(5, 'No teams recorded yet.');
+
+        const ctx = document.getElementById('spendChart').getContext('2d');
+        if (spendChartInstance) spendChartInstance.destroy();
+        spendChartInstance = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels: teams.map(t => t.name),
+            datasets: [{
+              label: 'Spend (₹)',
+              data: teams.map(t => Number(t.spent_inr)),
+              backgroundColor: '#C84B31',
+              borderRadius: 8,
+            }]
+          },
+          options: {
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { ticks: { color: '#5C524B', font: { size: 11 } }, grid: { display: false } },
+              y: { ticks: { color: '#8C8077', font: { size: 11 } }, grid: { color: '#E6DFD5' } }
+            }
+          }
+        });
+
+        document.getElementById('promptsBody').innerHTML = prompts.length
+          ? prompts.map(p => `
+            <tr class="hover:bg-alabaster/80 transition">
+              <td class="py-3 px-3 font-mono text-espresso">${p.slug}</td>
+              <td class="py-3 px-3 tabular-nums text-umber">v${p.version}</td>
+              <td class="py-3 px-3">${p.is_live
+                ? '<span class="px-2 py-0.5 rounded-full bg-sage-soft text-sage font-semibold text-[11px]">LIVE</span>'
+                : '<span class="px-2 py-0.5 rounded-full bg-sand text-taupe text-[11px]">draft</span>'}</td>
+              <td class="py-3 px-3 text-right">${p.is_live
+                ? '<span class="text-taupe">—</span>'
+                : `<button onclick="promotePrompt('${p.slug}', ${p.version})" class="px-2.5 py-1 rounded-lg bg-terracotta-soft text-terracotta hover:bg-terracotta hover:text-white font-semibold transition">Promote</button>`}</td>
+            </tr>
+          `).join('')
+          : emptyRow(4, 'No prompts registered yet.');
+
+        document.getElementById('evalsBody').innerHTML = evals.length
+          ? evals.map(e => `
+            <tr class="hover:bg-alabaster/80 transition">
+              <td class="py-3 px-3 font-mono text-espresso">${e.prompt_slug} <span class="text-taupe">v${e.version}</span></td>
+              <td class="py-3 px-3 text-umber">${e.model}</td>
+              <td class="py-3 px-3 tabular-nums font-medium text-sage">${((e.accuracy || 0) * 100).toFixed(1)}%</td>
+              <td class="py-3 px-3 tabular-nums text-umber">${(e.avg_latency_ms || 0).toFixed(1)} ms</td>
+              <td class="py-3 px-3 tabular-nums text-right">₹${Number(e.total_cost_inr || 0).toFixed(5)}</td>
+            </tr>
+          `).join('')
+          : emptyRow(5, 'No eval runs recorded yet.');
+
+        document.getElementById('tracesBody').innerHTML = traces.length
+          ? traces.map(tr => `
+            <tr class="hover:bg-alabaster/80 transition">
+              <td class="py-3 px-3 font-mono text-taupe">${tr.trace_id.slice(0, 8)}…</td>
+              <td class="py-3 px-3 font-medium text-espresso">${tr.provider}</td>
+              <td class="py-3 px-3 font-mono text-umber">${tr.model}</td>
+              <td class="py-3 px-3 tabular-nums text-umber">${tr.prompt_tokens}+${tr.completion_tokens}</td>
+              <td class="py-3 px-3 tabular-nums">₹${Number(tr.cost_inr || 0).toFixed(5)}</td>
+              <td class="py-3 px-3 tabular-nums">${Number(tr.latency_ms || 0).toFixed(1)} ms</td>
+              <td class="py-3 px-3">${tr.cache_hit
+                ? '<span class="px-2 py-0.5 rounded-full bg-slateTeal-soft text-slateTeal font-semibold text-[11px]">HIT</span>'
+                : '<span class="text-taupe">MISS</span>'}</td>
+              <td class="py-3 px-3">${tr.fallback_used
+                ? '<span class="px-2 py-0.5 rounded-full bg-ochre-soft text-ochre font-semibold text-[11px]">YES</span>'
+                : '<span class="text-taupe">NO</span>'}</td>
+              <td class="py-3 px-3 text-right tabular-nums font-semibold ${tr.status_code >= 400 ? 'text-rust' : 'text-sage'}">${tr.status_code}</td>
+            </tr>
+          `).join('')
+          : emptyRow(9, 'No traces recorded yet.');
+
+        if (statusEl) statusEl.textContent = `Updated ${new Date().toLocaleTimeString()}`;
+      } catch (err) {
+        if (statusEl) statusEl.textContent = 'Control Plane offline';
+        console.error('Failed to refresh dashboard:', err);
+      }
+    }
+
+    refreshAll();
+  </script>
+</body>
+</html>

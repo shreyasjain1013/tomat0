@@ -1,0 +1,12 @@
+{
+  "name": "tomato-ai-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tomato AI Platform - OpenAI-compatible LLM Gateway, Control Plane & Admin UI",
+  "scripts": {
+    "dev": "python3 -m http.server 3000 --directory admin_ui",
+    "dev:all": "docker compose up --build",
+    "test": "python3 gateway/tests/test_phase2.py && python3 gateway/tests/test_phase3.py && python3 control_plane/tests/test_phase4_5.py && python3 gateway/tests/test_e2e_gateway.py",
+    "loadtest": "python3 scripts/load_test_sse.py --in-process --concurrency 50"
+  }
+}
